@@ -1,2 +1,31 @@
-# alshayeb-telegram-bot
-An interactive Python Telegram bot featuring a wise and humorous traditional elder persona (Al-Shayeb) sharing proverbs, stories, and advice.
+# 👴 بوت الشايب (Al-Shayeb Telegram Bot)
+
+بوت تيليجرام تفاعلي بلغة Python يمثل شخصية "شايب حكيم وطريف"، يشارك المستخدمين الحكم والأمثال الشعبية، سوالف الأولين، والنصائح العفوية عبر أزرار تفاعلية.
+
+## ✨ المميزات
+- لوحة أزرار تفاعلية سهلة الاستخدام (`ReplyKeyboardMarkup`).
+- مكتبة متنوعة من الحكم، الأمثال، والسوالف الشعبية.
+- التفاعل التلقائي مع كلمات الترحيب والضيافة (مثل: سلام، قهوة، شاي).
+- حماية مفتاح التشغيل (`BOT_TOKEN`) عبر متغيرات البيئة.
+
+## 🚀 طريقة التثبيت والتشغيل
+
+1. **استنساخ المشروع (Clone):**
+   ```bash
+   git clone https://github.com
+   cd alshayeb-telegram-bot
+   ```
+
+2. **تثبيت المكتبات المطلوبة:**
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+3. **إضافة التوكن وتشغيل البوت:**
+   - احصل على التوكن من [@BotFather](https://t.me) في تيليجرام.
+   - عيّن التوكن في جهازك ثم شغّل البوت:
+   ```bash
+   # في نظام ويندوز (PowerShell):
+   \$env:BOT_TOKEN="ضع_التوكن_هنا"
+   python alshayeb_bot.py
+   ```
