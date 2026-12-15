@@ -3,6 +3,11 @@ import uuid
 import base64
 import streamlit as st
 from PIL import Image
+
+# قراءة المفتاح أولاً قبل استيراد محرك الذكاء الاصطناعي
+if "GEMINI_API_KEY" in st.secrets:
+    os.environ["GEMINI_API_KEY"] = st.secrets["GEMINI_API_KEY"]
+
 from memory_db import init_db, get_recent_chat
 from ai_engine import chat_with_shayeb, generate_ai_image, edit_user_image, create_quote_card
 
