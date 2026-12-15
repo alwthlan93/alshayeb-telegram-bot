@@ -41,13 +41,16 @@ def chat_with_shayeb(user_name: str, user_message: str) -> str:
     return reply
 
 def generate_ai_image(prompt: str) -> BytesIO:
-    result = client.models.generate_images(
-        model="imagen-3.0-generate-002",
-        prompt=prompt,
-        config=types.GenerateImagesConfig(number_of_images=1, output_mime_type="image/jpeg")
+    """توليد صورة جديدة من وصف نصي باستخدام نموذج Gemini المجاني"""
+    response = client.models.generate_content(
+        model="gemini-2.5-flash-image",
+        contents=f"قم بتوليد صورة عالية الجودة وواقعية بناءً على الوصف التالي: {prompt}"
     )
-    image_bytes = result.generated_images[0].image.image_bytes
-    return BytesIO(image_bytes)
+    for part in response.candidates[0].content.parts:
+        if part.inline_data is not None:
+            return BytesIO(part.inline_data.data)
+    raise ValueError("لم يتم إرجاع صورة، جرّب تغيير الوصف قليلاً.")
+
 
 def edit_user_image(uploaded_image: Image.Image, edit_instruction: str) -> BytesIO:
     response = client.models.generate_content(
