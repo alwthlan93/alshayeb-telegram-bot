@@ -1,210 +1,90 @@
 import os
 import streamlit as st
-import streamlit.components.v1 as components
-from google import genai
-from google.genai import types
+from PIL import Image
+from memory_db import init_db, get_recent_chat
+from ai_engine import chat_with_shayeb, generate_ai_image, edit_user_image, create_quote_card
 
-AVATAR_PATH = "avatar.png" if os.path.exists("avatar.png") else "👴"
-AVATAR_RAW_URL = "https://githubusercontent.com"
-
-st.set_page_config(page_title="شايب GPT", page_icon=AVATAR_PATH, layout="centered", initial_sidebar_state="collapsed")
-
-components.html(
-    f"""
-    <script>
-    const head = window.parent.document.head;
-    const addMeta = (name, content) => {{
-        let tag = head.querySelector(`meta[name="${{name}}"]`);
-        if (!tag) {{
-            tag = window.parent.document.createElement('meta');
-            tag.name = name;
-            head.appendChild(tag);
-        }}
-        tag.content = content;
-    }};
-    const addLink = (rel, href) => {{
-        let link = head.querySelector(`link[rel="${{rel}}"]`);
-        if (!link) {{
-            link = window.parent.document.createElement('link');
-            link.rel = rel;
-            head.appendChild(link);
-        }}
-        link.href = href;
-    }};
-    addMeta('apple-mobile-web-app-capable', 'yes');
-    addMeta('apple-mobile-web-app-status-bar-style', 'black-translucent');
-    addMeta('apple-mobile-web-app-title', 'شايب GPT');
-    addLink('apple-touch-icon', '{AVATAR_RAW_URL}');
-    addLink('icon', '{AVATAR_RAW_URL}');
-    </script>
-    """,
-    height=0,
-)
-
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY") or st.secrets.get("GEMINI_API_KEY", "")
-
-if not GEMINI_API_KEY:
-    st.warning("⚠️ يرجى إضافة مفتاح GEMINI_API_KEY في إعدادات التشغيل (Secrets).")
-    st.stop()
-
-client = genai.Client(api_key=GEMINI_API_KEY)
-
-SHAYEB_PERSONALITY = (
-    "أنت 'شايب GPT'، مساعد ذكاء اصطناعي بشخصية شايب نجدي حكيم، مرح، وذكي. "
-    "تحدث بلهجة نجدية بيضاء واضحة وطبيعية بدون تشكيل أو كلمات غريبة أو غير مفهومة. "
-    "استنتج جنس المتحدث تلقائياً من اسمه وصيغة كلامه: "
-    "خاطب الذكر بالمذكر (يا وليدي، أبشر، سم) وخاطب الأنثى بالمؤنث (يا بنيتي، أبشري، سمي). "
-    "قواعد مهمة جداً لأسلوبك:\n"
-    "1. لا تكرر ذكر القهوة أو الشاي أو الترحيب في كل رد؛ ادخل في صلب الموضوع والسؤال مباشرة.\n"
-    "2. نوّع في مفرداتك وردودك لتكون عفوية، ذكية، ومختصرة كأنك تسولف مع شخص تعرفه من زمان.\n"
-    "3. تذكر سياق الكلام السابق في الجلسة وأكمل الحديث بناءً عليه."
-)
-
+# إعدادات الصفحة ودعم اللغة العربية (RTL)
+st.set_page_config(page_title="سوالف الشايب AI", page_icon="👴🏽", layout="centered")
 st.markdown("""
     <style>
-    @import url('https://googleapis.com');
-
-    html, body, [class*="css"], .stApp {
-        font-family: 'Tajawal', sans-serif !important;
-        background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #0f172a 100%) !important;
-    }
-
-    [data-testid="stSidebar"], [data-testid="collapsedControl"] {
-        display: none !important;
-    }
-
-    .header-box {
-        text-align: center;
-        padding: 10px 10px 15px 10px;
-        direction: rtl;
-    }
-    .header-title {
-        font-size: 36px !important;
-        font-weight: 700 !important;
-        color: #fbbf24 !important;
-        margin-bottom: 5px !important;
-    }
-    .header-subtitle {
-        font-size: 18px !important;
-        color: #cbd5e1 !important;
-        margin-bottom: 12px !important;
-    }
-    .status-badge {
-        display: inline-block;
-        background: rgba(16, 185, 129, 0.15);
-        color: #34d399;
-        border: 1px solid rgba(52, 211, 153, 0.3);
-        padding: 4px 14px;
-        border-radius: 20px;
-        font-size: 14px;
-        font-weight: 500;
-    }
-
-    .stButton > button {
-        background: rgba(255, 255, 255, 0.08) !important;
-        color: #e2e8f0 !important;
-        border: 1px solid rgba(255, 255, 255, 0.2) !important;
-        border-radius: 20px !important;
-        font-size: 15px !important;
-        padding: 4px 18px !important;
-        margin: 0 auto !important;
-        display: block !important;
-    }
-
-    .stChatMessage {
-        direction: rtl !important;
-        text-align: right !important;
-        padding: 16px 20px !important;
-        border-radius: 22px !important;
-        margin-bottom: 16px !important;
-        backdrop-filter: blur(12px) !important;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2) !important;
-    }
-
-    [data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]) {
-        background: linear-gradient(135deg, rgba(99, 102, 241, 0.28), rgba(139, 92, 246, 0.22)) !important;
-        border: 1px solid rgba(167, 139, 250, 0.35) !important;
-        border-right: 4px solid #a78bfa !important;
-    }
-
-    [data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-assistant"]) {
-        background: rgba(30, 41, 59, 0.65) !important;
-        border: 1px solid rgba(251, 191, 36, 0.25) !important;
-        border-right: 4px solid #fbbf24 !important;
-    }
-
-    .stChatMessage p, .stChatMessage li {
-        font-size: 20px !important;
-        line-height: 1.75 !important;
-        color: #f8fafc !important;
-    }
-
-    [data-testid="stChatMessageAvatar"] img, [data-testid="stChatMessageAvatar"] div {
-        width: 44px !important;
-        height: 44px !important;
-        border-radius: 50% !important;
-        border: 2px solid rgba(255, 255, 255, 0.15) !important;
-    }
-
-    [data-testid="stChatInput"] {
-        background: rgba(15, 23, 42, 0.85) !important;
-        border-radius: 25px !important;
-        border: 1px solid rgba(167, 139, 250, 0.3) !important;
-    }
-    .stChatInputContainer textarea {
-        direction: rtl !important;
-        text-align: right !important;
-        font-size: 18px !important;
-        font-family: 'Tajawal', sans-serif !important;
-        color: #ffffff !important;
-    }
+    .stApp { direction: rtl; text-align: right; }
+    .stChatMessage, .stTextInput, .stTextArea, .stSelectbox { direction: rtl; text-align: right; }
     </style>
 """, unsafe_allow_html=True)
 
-st.markdown("""
-    <div class="header-box">
-        <div class="header-title">👴 شايب GPT</div>
-        <div class="header-subtitle">سولف مع الشايب واسأله عن أي شي في خاطرك!</div>
-        <div class="status-badge">● متصل ومستعد للسوالف</div>
-    </div>
-""", unsafe_allow_html=True)
+# قراءة مفتاح API من أسرار Streamlit Cloud تلقائياً
+if "GEMINI_API_KEY" in st.secrets:
+    os.environ["GEMINI_API_KEY"] = st.secrets["GEMINI_API_KEY"]
 
-if st.button("🧹 سالفة جديدة"):
-    st.session_state.messages = []
-    st.rerun()
+init_db()
 
-if "messages" not in st.session_state:
-    st.session_state.messages = [
-        {"role": "assistant", "content": "هلا والله ومسهلا! حياك الله عند شايب GPT.. وش علومك؟"}
-    ]
-
-for msg in st.session_state.messages:
-    avatar = AVATAR_PATH if msg["role"] == "assistant" else "👤"
-    with st.chat_message(msg["role"], avatar=avatar):
-        st.markdown(msg["content"])
-
-if prompt := st.chat_input("اكتب سؤالك أو سالفتك هنا..."):
-    st.session_state.messages.append({"role": "user", "content": prompt})
-    with st.chat_message("user", avatar="👤"):
-        st.markdown(prompt)
-
-    conversation_history = "\n".join(
-        [f"{'شايب GPT' if m['role'] == 'assistant' else 'المتحدث'}: {m['content']}" for m in st.session_state.messages[-10:]]
+# القائمة الجانبية
+with st.sidebar:
+    st.title("👴🏽 سوالف الشايب AI")
+    st.caption("مجلسك ومرسمك الذكي")
+    user_name = st.text_input("اسمك الكريم (لحفظ سوالفك):", value="أبو محمد")
+    
+    st.divider()
+    section = st.radio(
+        "وين ودك تروح؟",
+        ["💬 مجلس السوالف (بذاكرة)", "🎨 مرسم الشايب (توليد وتعديل الصور)"]
     )
 
-    with st.chat_message("assistant", avatar=AVATAR_PATH):
-        with st.spinner("الشايب يفكر..."):
-            try:
-                response = client.models.generate_content(
-                    model='gemini-3.5-flash-lite',
-                    contents=f"سجل المحادثة:\n{conversation_history}\n\nرد الآن على آخر رسالة بأسلوب شايب GPT الطبيعي بدون تكرار:",
-                    config=types.GenerateContentConfig(
-                        system_instruction=SHAYEB_PERSONALITY,
-                        temperature=0.75,
-                    )
-                )
-                reply = response.text
-                st.markdown(reply)
-                st.session_state.messages.append({"role": "assistant", "content": reply})
-            except Exception as e:
-                st.error("هاه؟ والله السمع خانني شوي! حاول مرة ثانية بعد شوي.")
+# القسم الأول: مجلس السوالف
+if section == "💬 مجلس السوالف (بذاكرة)":
+    st.header(f"☕ حياك الله يا {user_name}.. وش علومك؟")
+    
+    history = get_recent_chat(user_name, limit=25)
+    for role, msg in history:
+        avatar = "👴🏽" if role == "shayeb" else "🧑🏽"
+        with st.chat_message("assistant" if role == "shayeb" else "user", avatar=avatar):
+            st.write(msg)
+
+    if prompt := st.chat_input("اكتب سالفتك أو اسأل الشايب..."):
+        with st.chat_message("user", avatar="🧑🏽"):
+            st.write(prompt)
+            
+        with st.chat_message("assistant", avatar="👴🏽"):
+            with st.spinner("الشايب يصب الفنجال ويفكر..."):
+                try:
+                    reply = chat_with_shayeb(user_name, prompt)
+                    st.write(reply)
+                except Exception as e:
+                    st.error(f"حصل خطأ تقني: {e}")
+
+# القسم الثاني: مرسم الشايب
+elif section == "🎨 مرسم الشايب (توليد وتعديل الصور)":
+    st.header("🎨 مرسم الشايب للصور والتصاميم")
+    
+    tool = st.selectbox(
+        "اختر الأداة:",
+        ["🖌️ رسم صورة جديدة من وصفك", "🪄 تعديل صورة من جهازك", "📜 تصميم بطاقة حكمة تراثية"]
+    )
+    
+    if tool == "🖌️ رسم صورة جديدة من وصفك":
+        desc = st.text_area("اوصف الصورة اللي في بالك:", placeholder="مثال: خيمة في صحراء النفود وقت الغروب مع دلة قهوة")
+        if st.button("ارسم يا شايب") and desc:
+            with st.spinner("جاري الرسم..."):
+                img_bytes = generate_ai_image(desc)
+                st.image(img_bytes, caption="من إبداع مرسم الشايب", use_container_width=True)
+                st.download_button("تحميل الصورة 📥", data=img_bytes, file_name="shayeb_art.jpg", mime="image/jpeg")
+
+    elif tool == "🪄 تعديل صورة من جهازك":
+        uploaded = st.file_uploader("ارفع الصورة اللي تبي تعدلها:", type=["jpg", "jpeg", "png"])
+        edit_prompt = st.text_input("وش التعديل المطلوب؟", placeholder="مثال: حولها إلى لوحة زيتية قديمة، أو غير الخلفية إلى بر")
+        if uploaded and edit_prompt and st.button("عدل الصورة"):
+            with st.spinner("الشايب يضبط الصورة..."):
+                pil_img = Image.open(uploaded)
+                edited_bytes = edit_user_image(pil_img, edit_prompt)
+                st.image(edited_bytes, caption="الصورة بعد التعديل", use_container_width=True)
+                st.download_button("تحميل الصورة المعدلة 📥", data=edited_bytes, file_name="shayeb_edited.jpg", mime="image/jpeg")
+
+    elif tool == "📜 تصميم بطاقة حكمة تراثية":
+        quote_text = st.text_input("اكتب الحكمة أو المثل:", value="اللي ما يعرف الصقر يشويه")
+        bg_style = st.text_input("وصف الخلفية:", value="Aesthetic traditional Arabian desert dunes at sunset, warm cinematic lighting, no text")
+        if st.button("صمم البطاقة"):
+            with st.spinner("جاري تصميم البطاقة..."):
+                card_bytes = create_quote_card(bg_style, quote_text)
+                st.image(card_bytes, caption="بطاقة من مجلس الشايب", use_container_width=True)
+                st.download_button("تحميل البطاقة 📥", data=card_bytes, file_name="shayeb_card.jpg", mime="image/jpeg")
