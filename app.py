@@ -1,43 +1,178 @@
 import os
+import uuid
+import base64
 import streamlit as st
 from PIL import Image
 from memory_db import init_db, get_recent_chat
 from ai_engine import chat_with_shayeb, generate_ai_image, edit_user_image, create_quote_card
 
-# إعدادات الصفحة ودعم اللغة العربية (RTL)
-st.set_page_config(page_title="سوالف الشايب AI", page_icon="👴🏽", layout="centered")
-st.markdown("""
+# المسارات الخاصة بصورة الشايب وخلفية المجلس
+AVATAR_PATH = "avatar.png" if os.path.exists("avatar.png") else "👴🏽"
+BG_PATH = "majlis_bg.jpg" if os.path.exists("majlis_bg.jpg") else ("avatar.png" if os.path.exists("avatar.png") else "")
+
+st.set_page_config(
+    page_title="سوالف الشايب AI",
+    page_icon=AVATAR_PATH,
+    layout="centered",
+    initial_sidebar_state="collapsed"
+)
+
+def get_base64_image(image_path: str) -> str:
+    if image_path and os.path.exists(image_path):
+        with open(image_path, "rb") as f:
+            return base64.b64encode(f.read()).decode()
+    return ""
+
+bg_b64 = get_base64_image(BG_PATH)
+avatar_b64 = get_base64_image("avatar.png")
+
+# تنسيق التصميم المتجاوب للآيفون والكمبيوتر (CSS)
+st.markdown(f"""
     <style>
-    .stApp { direction: rtl; text-align: right; }
-    .stChatMessage, .stTextInput, .stTextArea, .stSelectbox { direction: rtl; text-align: right; }
+    @import url('https://googleapis.com');
+    
+    html, body, [class*="css"] {{
+        font-family: 'Cairo', sans-serif !important;
+        direction: rtl;
+        text-align: right;
+    }}
+    
+    #MainMenu, header, footer {{visibility: hidden;}}
+    
+    /* خلفية المجلس التراثية */
+    .stApp {{
+        background-image: linear-gradient(rgba(18, 12, 8, 0.82), rgba(14, 9, 6, 0.90)), url("data:image/jpeg;base64,{bg_b64}");
+        background-size: cover;
+        background-position: center;
+        background-attachment: fixed;
+    }}
+    
+    /* بطاقة الهيدر العلوية */
+    .shayeb-header {{
+        background: rgba(34, 22, 14, 0.92);
+        border: 1px solid #b58d52;
+        border-radius: 20px;
+        padding: 18px 22px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 16px;
+        box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+    }}
+    .shayeb-header-text h1 {{
+        color: #e6c384;
+        font-size: 24px;
+        font-weight: 700;
+        margin: 0;
+    }}
+    .shayeb-header-text p {{
+        color: #d6c3a5;
+        font-size: 13px;
+        margin: 4px 0 0 0;
+    }}
+    .shayeb-avatar-ring {{
+        width: 68px;
+        height: 68px;
+        border-radius: 50%;
+        border: 2px solid #d4af72;
+        object-fit: cover;
+        background-color: #2b1d12;
+    }}
+    
+    /* تبويبات التنقل */
+    .stTabs [data-baseweb="tab-list"] {{
+        gap: 10px;
+        background-color: rgba(28, 18, 11, 0.85);
+        padding: 6px;
+        border-radius: 16px;
+        border: 1px solid rgba(181, 141, 82, 0.35);
+    }}
+    .stTabs [data-baseweb="tab"] {{
+        border-radius: 12px;
+        color: #d6c3a5;
+        font-weight: 600;
+        padding: 8px 18px;
+        flex: 1;
+        justify-content: center;
+    }}
+    .stTabs [aria-selected="true"] {{
+        background-color: #d4af72 !important;
+        color: #1c120b !important;
+        font-weight: 700 !important;
+    }}
+    
+    /* فقاعات المحادثة */
+    [data-testid="stChatMessage"] {{
+        background-color: rgba(38, 25, 16, 0.88);
+        border: 1px solid rgba(181, 141, 82, 0.4);
+        border-radius: 18px;
+        padding: 14px 18px;
+        margin-bottom: 12px;
+        box-shadow: 0 3px 10px rgba(0,0,0,0.25);
+    }}
+    [data-testid="stChatMessage"] p {{
+        color: #f5ebd9 !important;
+        font-size: 15px;
+        line-height: 1.6;
+    }}
+    
+    /* الأزرار الذهبية */
+    .stButton>button {{
+        background-color: #d4af72;
+        color: #1c120b;
+        font-weight: 700;
+        border-radius: 14px;
+        border: none;
+        padding: 8px 16px;
+        width: 100%;
+    }}
+    .stButton>button:hover {{
+        background-color: #e5c388;
+        color: #000000;
+    }}
     </style>
 """, unsafe_allow_html=True)
 
-# قراءة مفتاح API من أسرار Streamlit Cloud تلقائياً
 if "GEMINI_API_KEY" in st.secrets:
     os.environ["GEMINI_API_KEY"] = st.secrets["GEMINI_API_KEY"]
 
 init_db()
 
-# القائمة الجانبية
-with st.sidebar:
-    st.title("👴🏽 سوالف الشايب AI")
-    st.caption("مجلسك ومرسمك الذكي")
-    user_name = st.text_input("اسمك الكريم (لحفظ سوالفك):", value="أبو محمد")
-    
-    st.divider()
-    section = st.radio(
-        "وين ودك تروح؟",
-        ["💬 مجلس السوالف (بذاكرة)", "🎨 مرسم الشايب (توليد وتعديل الصور)"]
-    )
+# إنشاء معرف تلقائي للضيف في الرابط لحفظ سوالفه بدون كتابة اسمه
+if "guest" not in st.query_params:
+    st.query_params["guest"] = str(uuid.uuid4())[:8]
+guest_id = st.query_params["guest"]
 
-# القسم الأول: مجلس السوالف
-if section == "💬 مجلس السوالف (بذاكرة)":
-    st.header(f"☕ حياك الله يا {user_name}.. وش علومك؟")
-    
-    history = get_recent_chat(user_name, limit=25)
+# 1. بطاقة الهيدر العلوية
+avatar_html = f'<img src="data:image/png;base64,{avatar_b64}" class="shayeb-avatar-ring">' if avatar_b64 else '<div style="font-size:42px;">👴🏽</div>'
+st.markdown(f"""
+    <div class="shayeb-header">
+        <div class="shayeb-header-text">
+            <h1>سوالف الشايب AI</h1>
+            <p>مجلسك ومرسمك الذكي.. قهوتك جاهزة وسوالفك محفوظة</p>
+        </div>
+        {avatar_html}
+    </div>
+""", unsafe_allow_html=True)
+
+# 2. تبويبات التطبيق الرئيسية
+tab_chat, tab_studio = st.tabs(["💬 مجلس السوالف", "🎨 مرسم الشايب"])
+
+# التبويب الأول: مجلس السوالف
+with tab_chat:
+    col_empty, col_btn = st.columns([3, 1])
+    with col_btn:
+        if st.button("✨ سالفة جديدة"):
+            st.query_params["guest"] = str(uuid.uuid4())[:8]
+            st.rerun()
+
+    history = get_recent_chat(guest_id, limit=25)
+    if not history:
+        with st.chat_message("assistant", avatar=AVATAR_PATH):
+            st.write("يا هلا ومسهلا بالضيف! اقلط وتقهو.. وش علومك اليوم؟ ☕")
+            
     for role, msg in history:
-        avatar = "👴🏽" if role == "shayeb" else "🧑🏽"
+        avatar = AVATAR_PATH if role == "shayeb" else "🧑🏽"
         with st.chat_message("assistant" if role == "shayeb" else "user", avatar=avatar):
             st.write(msg)
 
@@ -45,20 +180,18 @@ if section == "💬 مجلس السوالف (بذاكرة)":
         with st.chat_message("user", avatar="🧑🏽"):
             st.write(prompt)
             
-        with st.chat_message("assistant", avatar="👴🏽"):
+        with st.chat_message("assistant", avatar=AVATAR_PATH):
             with st.spinner("الشايب يصب الفنجال ويفكر..."):
                 try:
-                    reply = chat_with_shayeb(user_name, prompt)
+                    reply = chat_with_shayeb(guest_id, prompt)
                     st.write(reply)
                 except Exception as e:
                     st.error(f"حصل خطأ تقني: {e}")
 
-# القسم الثاني: مرسم الشايب
-elif section == "🎨 مرسم الشايب (توليد وتعديل الصور)":
-    st.header("🎨 مرسم الشايب للصور والتصاميم")
-    
+# التبويب الثاني: مرسم الشايب
+with tab_studio:
     tool = st.selectbox(
-        "اختر الأداة:",
+        "اختر أداة التصميم:",
         ["🖌️ رسم صورة جديدة من وصفك", "🪄 تعديل صورة من جهازك", "📜 تصميم بطاقة حكمة تراثية"]
     )
     
@@ -72,7 +205,7 @@ elif section == "🎨 مرسم الشايب (توليد وتعديل الصور)
 
     elif tool == "🪄 تعديل صورة من جهازك":
         uploaded = st.file_uploader("ارفع الصورة اللي تبي تعدلها:", type=["jpg", "jpeg", "png"])
-        edit_prompt = st.text_input("وش التعديل المطلوب؟", placeholder="مثال: حولها إلى لوحة زيتية قديمة، أو غير الخلفية إلى بر")
+        edit_prompt = st.text_input("وش التعديل المطلوب؟", placeholder="مثال: حولها إلى لوحة زيتية قديمة")
         if uploaded and edit_prompt and st.button("عدل الصورة"):
             with st.spinner("الشايب يضبط الصورة..."):
                 pil_img = Image.open(uploaded)
