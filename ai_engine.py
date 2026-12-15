@@ -55,7 +55,8 @@ def generate_ai_image(prompt: str) -> BytesIO:
 def edit_user_image(uploaded_image: Image.Image, edit_instruction: str) -> BytesIO:
     """تعديل صورة مرفوعة من المستخدم بناءً على طلبه"""
     response = client.models.generate_content(
-        model="gemini-2.5-flash-image",
+       model="gemini-3.5-flash-lite",
+
         contents=[uploaded_image, f"قم بتعديل هذه الصورة حسب الطلب التالي بدقة عالية: {edit_instruction}"]
     )
     for part in response.candidates[0].content.parts:
