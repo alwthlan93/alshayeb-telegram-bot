@@ -31,6 +31,13 @@ def get_base64_image(image_path: str) -> str:
 bg_b64 = get_base64_image(BG_PATH)
 avatar_b64 = get_base64_image("avatar.png")
 
+# تعيين صورة الشايب كأيقونة رسمية عند تثبيت التطبيق
+if avatar_b64:
+    st.markdown(f"""
+        <link rel="apple-touch-icon" href="data:image/png;base64,{avatar_b64}">
+        <link rel="icon" type="image/png" href="data:image/png;base64,{avatar_b64}">
+    """, unsafe_allow_html=True)
+
 # تنسيق التصميم المتجاوب للآيفون والكمبيوتر (CSS)
 st.markdown(f"""
     <style>
