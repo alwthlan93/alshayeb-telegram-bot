@@ -1,15 +1,46 @@
 import os
 import streamlit as st
+import streamlit.components.v1 as components
 from google import genai
 from google.genai import types
 
-# التحقق من وجود صورة الأيقونة
 AVATAR_PATH = "avatar.png" if os.path.exists("avatar.png") else "👴"
+AVATAR_RAW_URL = "https://githubusercontent.com"
 
-# إعداد صفحة التطبيق
-st.set_page_config(page_title="شايب GPT", page_icon=AVATAR_PATH, layout="centered")
+st.set_page_config(page_title="شايب GPT", page_icon=AVATAR_PATH, layout="centered", initial_sidebar_state="collapsed")
 
-# قراءة مفتاح الذكاء الاصطناعي
+components.html(
+    f"""
+    <script>
+    const head = window.parent.document.head;
+    const addMeta = (name, content) => {{
+        let tag = head.querySelector(`meta[name="${{name}}"]`);
+        if (!tag) {{
+            tag = window.parent.document.createElement('meta');
+            tag.name = name;
+            head.appendChild(tag);
+        }}
+        tag.content = content;
+    }};
+    const addLink = (rel, href) => {{
+        let link = head.querySelector(`link[rel="${{rel}}"]`);
+        if (!link) {{
+            link = window.parent.document.createElement('link');
+            link.rel = rel;
+            head.appendChild(link);
+        }}
+        link.href = href;
+    }};
+    addMeta('apple-mobile-web-app-capable', 'yes');
+    addMeta('apple-mobile-web-app-status-bar-style', 'black-translucent');
+    addMeta('apple-mobile-web-app-title', 'شايب GPT');
+    addLink('apple-touch-icon', '{AVATAR_RAW_URL}');
+    addLink('icon', '{AVATAR_RAW_URL}');
+    </script>
+    """,
+    height=0,
+)
+
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY") or st.secrets.get("GEMINI_API_KEY", "")
 
 if not GEMINI_API_KEY:
@@ -18,7 +49,6 @@ if not GEMINI_API_KEY:
 
 client = genai.Client(api_key=GEMINI_API_KEY)
 
-# شخصية شايب GPT
 SHAYEB_PERSONALITY = (
     "أنت 'شايب GPT'، مساعد ذكاء اصطناعي بشخصية شايب نجدي حكيم، مرح، وذكي. "
     "تحدث بلهجة نجدية بيضاء واضحة وطبيعية بدون تشكيل أو كلمات غريبة أو غير مفهومة. "
@@ -30,31 +60,32 @@ SHAYEB_PERSONALITY = (
     "3. تذكر سياق الكلام السابق في الجلسة وأكمل الحديث بناءً عليه."
 )
 
-# تصميم عصري بواجهة زجاجية وفقاعات دردشة متناسقة للشباب والبنات
 st.markdown("""
     <style>
     @import url('https://googleapis.com');
 
     html, body, [class*="css"], .stApp {
         font-family: 'Tajawal', sans-serif !important;
-        direction: rtl;
-        text-align: right;
         background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #0f172a 100%) !important;
     }
 
-    /* تنسيق رأس الصفحة */
+    [data-testid="stSidebar"], [data-testid="collapsedControl"] {
+        display: none !important;
+    }
+
     .header-box {
         text-align: center;
-        padding: 15px 10px 25px 10px;
+        padding: 10px 10px 15px 10px;
+        direction: rtl;
     }
     .header-title {
-        font-size: 38px !important;
+        font-size: 36px !important;
         font-weight: 700 !important;
         color: #fbbf24 !important;
         margin-bottom: 5px !important;
     }
     .header-subtitle {
-        font-size: 20px !important;
+        font-size: 18px !important;
         color: #cbd5e1 !important;
         margin-bottom: 12px !important;
     }
@@ -69,10 +100,20 @@ st.markdown("""
         font-weight: 500;
     }
 
-    /* حاوية المحادثة الزجاجية */
+    .stButton > button {
+        background: rgba(255, 255, 255, 0.08) !important;
+        color: #e2e8f0 !important;
+        border: 1px solid rgba(255, 255, 255, 0.2) !important;
+        border-radius: 20px !important;
+        font-size: 15px !important;
+        padding: 4px 18px !important;
+        margin: 0 auto !important;
+        display: block !important;
+    }
+
     .stChatMessage {
-        direction: rtl;
-        text-align: right;
+        direction: rtl !important;
+        text-align: right !important;
         padding: 16px 20px !important;
         border-radius: 22px !important;
         margin-bottom: 16px !important;
@@ -80,36 +121,31 @@ st.markdown("""
         box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2) !important;
     }
 
-    /* فقاعة المستخدم (بنفسجي/أزرق عصري) */
     [data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]) {
         background: linear-gradient(135deg, rgba(99, 102, 241, 0.28), rgba(139, 92, 246, 0.22)) !important;
         border: 1px solid rgba(167, 139, 250, 0.35) !important;
         border-right: 4px solid #a78bfa !important;
     }
 
-    /* فقاعة الشايب (داكن زجاجي بلمسة ذهبية دافئة) */
     [data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-assistant"]) {
         background: rgba(30, 41, 59, 0.65) !important;
         border: 1px solid rgba(251, 191, 36, 0.25) !important;
         border-right: 4px solid #fbbf24 !important;
     }
 
-    /* تكبير الخط داخل الفقاعات */
     .stChatMessage p, .stChatMessage li {
         font-size: 20px !important;
         line-height: 1.75 !important;
         color: #f8fafc !important;
     }
 
-    /* تنسيق الأيقونات */
     [data-testid="stChatMessageAvatar"] img, [data-testid="stChatMessageAvatar"] div {
-        width: 46px !important;
-        height: 46px !important;
+        width: 44px !important;
+        height: 44px !important;
         border-radius: 50% !important;
         border: 2px solid rgba(255, 255, 255, 0.15) !important;
     }
 
-    /* تحسين شريط الإدخال السفلي */
     [data-testid="stChatInput"] {
         background: rgba(15, 23, 42, 0.85) !important;
         border-radius: 25px !important;
@@ -118,14 +154,13 @@ st.markdown("""
     .stChatInputContainer textarea {
         direction: rtl !important;
         text-align: right !important;
-        font-size: 19px !important;
+        font-size: 18px !important;
         font-family: 'Tajawal', sans-serif !important;
         color: #ffffff !important;
     }
     </style>
 """, unsafe_allow_html=True)
 
-# رأس التطبيق العصري
 st.markdown("""
     <div class="header-box">
         <div class="header-title">👴 شايب GPT</div>
@@ -134,11 +169,9 @@ st.markdown("""
     </div>
 """, unsafe_allow_html=True)
 
-with st.sidebar:
-    st.header("⚙️ إعدادات المجلس")
-    if st.button("🧹 امسح السالفة وابدأ من جديد"):
-        st.session_state.messages = []
-        st.rerun()
+if st.button("🧹 سالفة جديدة"):
+    st.session_state.messages = []
+    st.rerun()
 
 if "messages" not in st.session_state:
     st.session_state.messages = [
@@ -175,4 +208,3 @@ if prompt := st.chat_input("اكتب سؤالك أو سالفتك هنا..."):
                 st.session_state.messages.append({"role": "assistant", "content": reply})
             except Exception as e:
                 st.error("هاه؟ والله السمع خانني شوي! حاول مرة ثانية بعد شوي.")
-
