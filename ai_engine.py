@@ -3,9 +3,6 @@ import urllib.request
 import urllib.parse
 from io import BytesIO
 from google import genai
-from PIL import Image, ImageDraw, ImageFont
-import arabic_reshaper
-from bidi.algorithm import get_display
 from memory_db import save_message, get_recent_chat
 
 client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
@@ -16,7 +13,7 @@ SHAYEB_PERSONA = """
 مهم جداً: اقرأ سجل السوالف السابقة لتتذكر اسم الضيف وسوالفه الماضية، واربط ردودك بها بشكل طبيعي وكأنك تعرفه من زمان.
 """
 
-def _ask_gemini(contents):
+def _ask_gemini(contents: str) -> str:
     """دالة ذكية تجرب النموذج الأحدث وتنتقل للبديل تلقائياً عند وجود ضغط"""
     for model_name in ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite"]:
         try:
@@ -49,50 +46,16 @@ def chat_with_shayeb(user_name: str, user_message: str) -> str:
     return reply
 
 def generate_ai_image(prompt: str) -> BytesIO:
-    """توليد صورة مجانية عالية الجودة فوراً"""
+    """توليد صورة مجانية عالية الجودة من الوصف"""
     try:
         eng_text = _ask_gemini(
             f"Translate this image description to a detailed English prompt for AI image generation, return ONLY the English prompt without any extra text: {prompt}"
-        ).strip()
+        )
     except Exception:
-        eng_text = prompt  # استخدام الوصف مباشرة إذا كان خادم الترجمة مزدحماً
+        eng_text = prompt
         
-    eng_prompt = urllib.parse.quote(eng_text)
-    url = f"https://pollinations.ai{eng_prompt}?width=1024&height=1024&nologo=true"
-    
-    req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
-    with urllib.request.urlopen(req, timeout=45) as resp:
+    encoded = urllib.parse.quote(eng_text.strip())
+    url = f"https://pollinations.ai{encoded}?width=1024&height=1024&nologo=true"
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=60) as resp:
         return BytesIO(resp.read())
-
-def edit_user_image(uploaded_image: Image.Image, edit_instruction: str) -> BytesIO:
-    """تعديل صورة مرفوعة عبر تحليلها وإعادة رسمها بالتعديل المطلوب"""
-    eng_text = _ask_gemini([
-        uploaded_image,
-        f"Describe this image in detail in English, then apply this modification to the description: '{edit_instruction}'. Return ONLY the final combined English image generation prompt without any extra words."
-    ]).strip()
-    
-    eng_prompt = urllib.parse.quote(eng_text)
-    url = f"https://pollinations.ai{eng_prompt}?width=1024&height=1024&nologo=true"
-    
-    req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
-    with urllib.request.urlopen(req, timeout=45) as resp:
-        return BytesIO(resp.read())
-
-def create_quote_card(bg_prompt: str, arabic_quote: str) -> BytesIO:
-    """توليد خلفية تراثية وكتابة حكمة الشايب عليها"""
-    img_stream = generate_ai_image(bg_prompt)
-    img = Image.open(img_stream).convert("RGB")
-    draw = ImageDraw.Draw(img)
-    
-    reshaped = arabic_reshaper.reshape(arabic_quote)
-    bidi_text = get_display(reshaped)
-    
-    font = ImageFont.load_default(size=36)
-    width, height = img.size
-    draw.rectangle([(0, height - 140), (width, height)], fill=(20, 20, 20))
-    draw.text((width / 2, height - 70), bidi_text, fill="white", font=font, anchor="mm")
-    
-    output = BytesIO()
-    img.save(output, format="JPEG")
-    output.seek(0)
-    return output
