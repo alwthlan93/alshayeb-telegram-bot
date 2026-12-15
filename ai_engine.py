@@ -35,7 +35,7 @@ def chat_with_shayeb(user_name: str, user_message: str) -> str:
     """
     
     response = client.models.generate_content(
-        model="gemini-2.5-flash",
+        model="gemini-3.5-flash-lite",
         contents=prompt
     )
     reply = response.text
