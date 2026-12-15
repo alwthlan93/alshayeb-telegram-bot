@@ -138,9 +138,6 @@ st.markdown(f"""
     </style>
 """, unsafe_allow_html=True)
 
-if "GEMINI_API_KEY" in st.secrets:
-    os.environ["GEMINI_API_KEY"] = st.secrets["GEMINI_API_KEY"]
-
 init_db()
 
 # إنشاء معرف تلقائي للضيف في الرابط لحفظ سوالفه بدون كتابة اسمه
@@ -181,18 +178,6 @@ with tab_chat:
         with st.chat_message("assistant" if role == "shayeb" else "user", avatar=avatar):
             st.write(msg)
 
-    if prompt := st.chat_input("اكتب سالفتك أو اسأل الشايب..."):
-        with st.chat_message("user", avatar="🧑🏽"):
-            st.write(prompt)
-            
-        with st.chat_message("assistant", avatar=AVATAR_PATH):
-            with st.spinner("الشايب يصب الفنجال ويفكر..."):
-                try:
-                    reply = chat_with_shayeb(guest_id, prompt)
-                    st.write(reply)
-                except Exception as e:
-                    st.error(f"حصل خطأ تقني: {e}")
-
 # التبويب الثاني: مرسم الشايب
 with tab_studio:
     tool = st.selectbox(
@@ -226,3 +211,8 @@ with tab_studio:
                 card_bytes = create_quote_card(bg_style, quote_text)
                 st.image(card_bytes, caption="بطاقة من مجلس الشايب", use_container_width=True)
                 st.download_button("تحميل البطاقة 📥", data=card_bytes, file_name="shayeb_card.jpg", mime="image/jpeg")
+
+# 3. مربع الكتابة خارج التبويبات ليبقى ثابتاً دائماً في أسفل الشاشة
+if prompt := st.chat_input("اكتب سالفتك أو اسأل الشايب..."):
+    chat_with_shayeb(guest_id, prompt)
+    st.rerun()
